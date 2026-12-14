@@ -467,7 +467,7 @@ dependencies = [
 
 [[package]]
 name = "codechart"
-version = "2026.11.23"
+version = "2026.12.14"
 dependencies = [
  "glob",
  "regex",
