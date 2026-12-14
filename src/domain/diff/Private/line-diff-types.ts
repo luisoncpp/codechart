@@ -3,6 +3,8 @@
 export interface MovedLocation {
   path: string;
   line: number;
+  /** Origin side only: after-file line the moved-out rows render above (`line` is old-file). */
+  anchorLine?: number;
 }
 
 /** One parsed file section from a unified diff. */

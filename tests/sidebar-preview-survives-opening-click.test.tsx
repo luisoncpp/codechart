@@ -40,4 +40,28 @@ describe("sidebar-opened preview frames", () => {
     expect(frames).toHaveLength(2);
     expect(frames.some((frame) => frame.textContent?.includes(module.label))).toBe(true);
   });
+
+  it("reuse one unpinned frame when navigating to another file", async () => {
+    const store = new GraphSessionStore(createMockAnalysisClient(), createMockGitClient(), new ElkLayoutEngine());
+    await store.loadProject("/repo");
+    const graph = store.getGraph()!;
+    const [first, second] = graph.modules;
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const { result } = renderHook(() =>
+      usePreviewFrames({
+        store, graph, diffOverlay: null, containerRef: { current: container }, getFindQuery: () => "",
+      }),
+    );
+
+    await act(async () => {
+      await result.current.openReviewNotePreview({ path: first!.path, startLine: 1, endLine: 1 });
+      await result.current.openReviewNotePreview({ path: second!.path, startLine: 1, endLine: 1 });
+    });
+
+    const { container: view } = render(<>{result.current.framesView}</>);
+    const frames = [...view.querySelectorAll(".symbol-widget")];
+    expect(frames).toHaveLength(1);
+    expect(frames[0]?.textContent).toContain(second!.label);
+  });
 });

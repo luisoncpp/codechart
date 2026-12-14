@@ -2,7 +2,7 @@
 import { Fragment } from "react";
 import type { DiffDisplayRow, DiffNote } from "../../../../domain/diff";
 import type { Token } from "./highlighter-types";
-import type { ActiveMatch, LineMatchRange } from "./match-highlight";
+import { removedRowMatchKey, type ActiveMatch, type LineMatchRange } from "./match-highlight";
 import { DiffCodeLine } from "./DiffCodeLine";
 import type { RowChrome } from "./row-chrome";
 import type { WikiLinkSpan } from "../wiki_links";
@@ -34,8 +34,8 @@ export interface DiffRowItemProps {
   beforeSide?: boolean;
 }
 
-const isBeforeRow = (row: DiffDisplayRow, beforeSide?: boolean) =>
-  beforeSide || row.kind === "remove" || row.kind === "move-remove";
+const isRemovedRow = (row: DiffDisplayRow) => row.kind === "remove" || row.kind === "move-remove";
+const isBeforeRow = (row: DiffDisplayRow, beforeSide?: boolean) => beforeSide || isRemovedRow(row);
 
 /** Row-local boolean so the memoized `DiffCodeLine` never sees the range list. */
 function inCohortRange(row: DiffDisplayRow, ranges?: readonly CohortHunk[], beforeSide?: boolean) {
@@ -49,8 +49,10 @@ export function DiffRowItem(props: DiffRowItemProps) {
   const { row, tokens, chrome, clickableNames, links, diffNotes, beforeSide } = props;
   if (!isBeforeRow(row, beforeSide)) return <CurrentRowItem {...props} />;
 
-  // Before-snapshot rows: no clickable line number, no find matches and no
-  // Review Notes anchored to them.
+  // Before-snapshot rows: no clickable line number and no Review Notes anchored to them.
+  // Removed rows take find matches under their own key; split-view context copies do not
+  // (their after-side twin already shows the match).
+  const matchKey = isRemovedRow(row) ? removedRowMatchKey(row.lineNumber) : undefined;
   return (
     <Fragment>
       <DiffCodeLine
@@ -60,6 +62,9 @@ export function DiffRowItem(props: DiffRowItemProps) {
         clickableNames={clickableNames}
         links={links}
         beforeSide={beforeSide}
+        matchRanges={matchKey === undefined ? undefined : props.matchesByLine?.get(matchKey)}
+        activeMatchRef={props.activeMatchRef}
+        activeMatchCol={matchKey !== undefined && props.activeMatch?.line === matchKey ? props.activeMatch.startCol : undefined}
         inCohort={inCohortRange(row, props.cohortRanges, beforeSide)}
       />
       <RowDiffNotes row={row} diffNotes={diffNotes} zoom={chrome.zoom} beforeSide={beforeSide} />

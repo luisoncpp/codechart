@@ -1,6 +1,6 @@
 // @Architecture(descriptionShort="Maps a module's clickable symbol names to their defining modules")
 import type { ModuleNode, ProjectGraph } from "../../../../domain/graph";
-import { scanFunctionDefinitions } from "./function-definition-scanner";
+import { scanFunctionDefinitions, scanQualifiedDefinitions } from "./function-definition-scanner";
 
 export interface SymbolTarget {
   moduleId: string;
@@ -29,8 +29,8 @@ export function importedSymbolTargets(
 /**
  * Full clickable-name map for a preview frame. Priority on collisions:
  * own-module function/method definitions (a locally defined name cannot
- * also be imported) > definitions in a C/C++ header's same-stem
- * implementation file (declaration → body) > imported exported symbols >
+ * also be imported) > a C/C++ header's implementation files (declaration →
+ * body; see `implementationModules`) > imported exported symbols >
  * functions/methods scanned from imported modules' sources (methods of
  * imported classes).
  */
@@ -42,8 +42,10 @@ export function combinedSymbolTargets(
   const targets = new Map<string, SymbolTarget>();
   const own = graph.modules.find((m) => m.id === moduleId);
   if (own) addScannedDefinitions(targets, own, sources.get(own.id));
-  for (const module of implementationModules(graph, moduleId)) {
-    addScannedDefinitions(targets, module, sources.get(module.id));
+  for (const { module, sameStem } of implementationModules(graph, moduleId)) {
+    const source = sources.get(module.id);
+    if (sameStem) addScannedDefinitions(targets, module, source);
+    else if (own) addOwnedDefinitions(targets, module, { source, owners: own.exportedSymbols });
   }
   for (const [name, target] of importedSymbolTargets(graph, moduleId)) {
     if (!targets.has(name)) targets.set(name, target);
@@ -56,28 +58,38 @@ export function combinedSymbolTargets(
 
 /** The frame's own module, a header's implementation files, and its import targets. */
 export function sourcePrefetchIds(graph: ProjectGraph, moduleId: string): string[] {
-  const related = [...implementationModules(graph, moduleId), ...importedModules(graph, moduleId)];
+  const implementations = implementationModules(graph, moduleId).map((i) => i.module);
+  const related = [...implementations, ...importedModules(graph, moduleId)];
   return [moduleId, ...related.map((m) => m.id)];
 }
 
 const HEADER_EXTENSIONS = new Set(["h", "hh", "hpp", "hxx", "inl"]);
 
+interface Implementation {
+  module: ModuleNode;
+  /** `Foo.cpp` for `Foo.h`; otherwise a split file such as `FooSleep.cpp`. */
+  sameStem: boolean;
+}
+
 /**
- * Same-stem files that include a C/C++ header (`Private/Foo.cpp` → `Public/Foo.h`):
- * the edge points impl → header, so a header frame must look backwards to
- * reach its member definitions. Mirrors the backend's header/impl pairing.
+ * Files that include a C/C++ header and whose stem starts with the header's
+ * (`Private/Foo.cpp`, `Private/FooSleep.cpp` → `Public/Foo.h`) — the Unreal
+ * convention for one class split across several `.cpp` files. The edge points
+ * impl → header, so a header frame must look backwards to reach its member
+ * definitions. Same-stem files come first.
  */
-function implementationModules(graph: ProjectGraph, moduleId: string): ModuleNode[] {
+function implementationModules(graph: ProjectGraph, moduleId: string): Implementation[] {
   const header = splitFileName(moduleId);
   if (!HEADER_EXTENSIONS.has(header.extension)) return [];
-  const modules: ModuleNode[] = [];
+  const found: Implementation[] = [];
   for (const edge of graph.edges) {
     if (edge.target !== moduleId || edge.kind !== "import") continue;
-    if (splitFileName(edge.source).stem !== header.stem) continue;
+    const stem = splitFileName(edge.source).stem;
+    if (!stem.startsWith(header.stem)) continue;
     const module = graph.modules.find((m) => m.id === edge.source);
-    if (module) modules.push(module);
+    if (module) found.push({ module, sameStem: stem === header.stem });
   }
-  return modules;
+  return found.sort((a, b) => Number(b.sameStem) - Number(a.sameStem));
 }
 
 function splitFileName(path: string): { stem: string; extension: string } {
@@ -95,6 +107,23 @@ function addScannedDefinitions(
   if (!source) return;
   for (const name of scanFunctionDefinitions(source).keys()) {
     if (!targets.has(name)) {
+      targets.set(name, { moduleId: module.id, path: module.path });
+    }
+  }
+}
+
+/**
+ * Only `Owner::name` definitions whose owner is a type the header exports —
+ * a split file's own helpers (free or namespaced) are not the header's API.
+ */
+function addOwnedDefinitions(
+  targets: Map<string, SymbolTarget>,
+  module: ModuleNode,
+  scan: { source: string | undefined; owners: readonly string[] },
+) {
+  if (!scan.source) return;
+  for (const [name, owner] of scanQualifiedDefinitions(scan.source)) {
+    if (!targets.has(name) && scan.owners.includes(owner)) {
       targets.set(name, { moduleId: module.id, path: module.path });
     }
   }

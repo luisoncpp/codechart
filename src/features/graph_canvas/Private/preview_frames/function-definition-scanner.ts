@@ -16,6 +16,22 @@ export function scanFunctionDefinitions(source: string): Map<string, number> {
   return definitions;
 }
 
+/**
+ * Out-of-class C++ definitions (`Owner::name(…)`), mapped name → owner type
+ * (the qualifier right before the name). First definition wins.
+ */
+export function scanQualifiedDefinitions(source: string): Map<string, string> {
+  const owners = new Map<string, string>();
+  for (const raw of source.split("\n")) {
+    const line = raw.trim();
+    const name = methodDefinitionName(line);
+    if (!name || owners.has(name)) continue;
+    const owner = line.match(METHOD_SHAPE)?.[1]?.match(/(\w+)\s*::\s*$/)?.[1];
+    if (owner) owners.set(name, owner);
+  }
+  return owners;
+}
+
 const FUNCTION_KEYWORD_PATTERNS = [
   // TS/JS: export default async function* name(
   /^(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)/,

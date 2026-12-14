@@ -9,6 +9,7 @@ import {
   descriptionRanges,
   findFrameMatches,
   type FrameMatch,
+  type FrameSearchInput,
 } from "./frame-search";
 import { targetFrame } from "./frame-target";
 
@@ -16,6 +17,9 @@ interface UseFrameSearchArgs {
   frameRef: React.RefObject<HTMLDivElement | null>;
   description?: string;
   sourceText: string;
+  /** The frame's diff and view mode: find covers exactly the rows on screen. */
+  fileDiff?: FrameSearchInput["fileDiff"];
+  viewMode?: FrameSearchInput["viewMode"];
   /** Opens the bar pre-filled on mount (e.g. carried over from project search). */
   initialQuery?: string;
   /** False while the frame shows rendered markdown, which cannot host match spans. */
@@ -42,7 +46,7 @@ function useOpenShortcut(
   }, [frameRef, open, enabled]);
 }
 
-export function useFrameSearch({ frameRef, description, sourceText, initialQuery, enabled = true }: UseFrameSearchArgs) {
+export function useFrameSearch({ frameRef, description, sourceText, fileDiff, viewMode, initialQuery, enabled = true }: UseFrameSearchArgs) {
   const [barOpen, setBarOpen] = useState(!!initialQuery);
   const [query, setQueryState] = useState(initialQuery ?? "");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -53,8 +57,8 @@ export function useFrameSearch({ frameRef, description, sourceText, initialQuery
   // priority and is abandoned when the next keystroke arrives.
   const deferredQuery = useDeferredValue(query);
   const matches: readonly FrameMatch[] = useMemo(
-    /*searchFrameText*/ () => findFrameMatches({ description, sourceText, query: deferredQuery }),
-    [description, sourceText, deferredQuery],
+    /*searchFrameText*/ () => findFrameMatches({ description, sourceText, fileDiff, viewMode, query: deferredQuery }),
+    [description, sourceText, fileDiff, viewMode, deferredQuery],
   );
   const matchProps = useFrameMatchProps(matches, activeIndex, activeMatchRef);
 

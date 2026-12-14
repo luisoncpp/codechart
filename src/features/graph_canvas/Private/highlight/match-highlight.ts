@@ -16,6 +16,14 @@ export interface ActiveMatch {
   startCol: number;
 }
 
+/**
+ * Find-match key of a removed row. Removed rows carry old-file numbers, which would collide
+ * with after-file keys in the same `matchesByLine` map, so they are keyed by the negated line.
+ */
+export function removedRowMatchKey(oldLine: number): number {
+  return -oldLine;
+}
+
 /** The line's ranges with the one starting at `activeCol` flagged active. */
 export function flagActiveRange(
   ranges: readonly LineMatchRange[] | undefined,

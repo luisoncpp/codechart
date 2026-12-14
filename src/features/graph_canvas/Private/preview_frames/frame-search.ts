@@ -1,7 +1,14 @@
 // @Architecture(descriptionShort="Pure find-in-frame matching over a frame's description and source text")
-import type { ActiveMatch, LineMatchRange } from "../highlight/match-highlight";
+import {
+  afterOnlyRows,
+  buildModuleDiffDisplay,
+  type DiffDisplayRow,
+  type DiffViewMode,
+  type FileLineDiff,
+} from "../../../../domain/diff";
+import { removedRowMatchKey, type ActiveMatch, type LineMatchRange } from "../highlight/match-highlight";
 
-/** One in-frame match. `line` is 1-based for code, always 0 for description. */
+/** One in-frame match. `line` is 1-based for code (`removedRowMatchKey` for removed rows), 0 for description. */
 export interface FrameMatch {
   region: "description" | "code";
   line: number;
@@ -12,6 +19,9 @@ export interface FrameMatch {
 export interface FrameSearchInput {
   description?: string;
   sourceText: string;
+  /** With a diff, removed rows are searched too (keyed by `removedRowMatchKey`). */
+  fileDiff?: FileLineDiff;
+  viewMode?: DiffViewMode;
   query: string;
 }
 
@@ -28,13 +38,22 @@ export function findFrameMatches(input: FrameSearchInput): FrameMatch[] {
       matches.push({ region: "description", line: 0, startCol: start, endCol: start + needle.length }),
     );
   }
-  input.sourceText.split("\n").forEach((lineText, idx) => {
-    collectLineMatches(lineText, needle, /*appendMatch=*/ (start) =>
-      matches.push({ region: "code", line: idx + 1, startCol: start, endCol: start + needle.length }),
+  for (const row of searchedRows(input)) {
+    const line = isRemovedRow(row) ? removedRowMatchKey(row.lineNumber) : row.lineNumber;
+    collectLineMatches(row.text, needle, /*appendMatch=*/ (start) =>
+      matches.push({ region: "code", line, startCol: start, endCol: start + needle.length }),
     );
-  });
+  }
   return matches;
 }
+
+/** The rows the frame shows: removed rows too, unless the view is after-only. */
+function searchedRows({ sourceText, fileDiff, viewMode }: FrameSearchInput): DiffDisplayRow[] {
+  const rows = buildModuleDiffDisplay(sourceText, fileDiff);
+  return viewMode === "after" ? afterOnlyRows(rows) : rows;
+}
+
+const isRemovedRow = (row: DiffDisplayRow) => row.kind === "remove" || row.kind === "move-remove";
 
 function collectLineMatches(text: string, needle: string, onMatch: (start: number) => void) {
   const haystack = text.toLowerCase();

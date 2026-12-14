@@ -1,29 +1,7 @@
 // @Architecture(descriptionShort="Detects moved lines across files in diff overlays using greedy block matching")
 import type { FileLineDiff, MovedLocation } from "./line-diff-types";
 import type { RenamePair } from "./types";
-
-interface LineItem {
-  line: number;
-  text: string;
-  trimmed: string;
-  significant: boolean;
-}
-
-interface BlockMatch {
-  sourcePath: string;
-  destPath: string;
-  sourceIdx: number;
-  destIdx: number;
-  length: number;
-  score: number;
-}
-
-const TRIVIAL = new Set(["", "{", "}", "};", "});", "},", ");", "[", "]", "],", "(", ")", ";", ",", "//", "/*", "*/", "*", "export {};"]);
-
-function isSignificant(text: string): boolean {
-  const t = text.trim();
-  return t.length >= 3 && !TRIVIAL.has(t);
-}
+import { isSignificant, matchRunAt, type BlockMatch, type FilePair, type LineItem, type RunLink } from "./match-moved-run";
 
 export function detectMovedLines(
   diffs: ReadonlyMap<string, FileLineDiff>,
@@ -44,22 +22,13 @@ export function detectMovedLines(
 }
 
 function extractRemoved(diff: FileLineDiff): LineItem[] {
-  if (diff.removedLineDetails && diff.removedLineDetails.length > 0) {
-    return diff.removedLineDetails.map((d) => ({
-      line: d.oldLine,
-      text: d.text,
-      trimmed: d.text.trim(),
-      significant: isSignificant(d.text),
-    }));
-  }
-  const items: LineItem[] = [];
-  let oldLine = 1;
-  for (const [, lines] of diff.removeBeforeLine) {
-    for (const text of lines) {
-      items.push({ line: oldLine++, text, trimmed: text.trim(), significant: isSignificant(text) });
-    }
-  }
-  return items;
+  // `removedLineDetails` is in `removeBeforeLine` bucket order (see anchor-paste-diff).
+  const rows = [...diff.removeBeforeLine].flatMap(([anchor, texts]) => texts.map((text) => ({ anchor, text })));
+  const details = diff.removedLineDetails?.length ? diff.removedLineDetails : undefined;
+  return rows.map(/*toLineItem*/ ({ anchor, text }, i) => {
+    const detail = details?.[i] ?? { oldLine: i + 1, text };
+    return { line: detail.oldLine, anchor, text: detail.text, trimmed: detail.text.trim(), significant: isSignificant(detail.text) };
+  });
 }
 
 function extractAdded(diff: FileLineDiff): LineItem[] {
@@ -87,12 +56,11 @@ function resolveMovedLines(
   const addClaimed = new Map<string, Set<number>>();
 
   const blocks = collectAllBlocks(remByFile, addByFile, skipPairs);
-  blocks.sort((a, b) => b.score - a.score || b.length - a.length);
+  blocks.sort((a, b) => b.score - a.score || b.links.length - a.links.length);
 
   for (const b of blocks) {
-    claimBlock(b, remByFile.get(b.sourcePath)!, addByFile.get(b.destPath)!, {
-      remClaimed, addClaimed, movedRem, movedAdd,
-    });
+    const pair = { rems: remByFile.get(b.sourcePath)!, adds: addByFile.get(b.destPath)! };
+    claimBlock(b, pair, { remClaimed, addClaimed, movedRem, movedAdd });
   }
 
   claimSingleLines(remByFile, addByFile, skipPairs, {
@@ -112,40 +80,19 @@ function collectAllBlocks(
     if (rems.length === 0) continue;
     for (const [dstPath, adds] of addByFile) {
       if (srcPath === dstPath || adds.length === 0 || skipPairs.has(`${srcPath}\0${dstPath}`)) continue;
-      findFileBlocks(srcPath, dstPath, rems, adds, out);
+      findFileBlocks({ src: srcPath, dst: dstPath, rems, adds }, out);
     }
   }
   return out;
 }
 
-function findFileBlocks(
-  src: string, dst: string, rems: LineItem[], adds: LineItem[], out: BlockMatch[],
-) {
-  for (let i = 0; i < rems.length; i++) {
-    for (let j = 0; j < adds.length; j++) {
-      const b = matchRunAt(src, dst, rems, adds, i, j);
+function findFileBlocks(pair: FilePair, out: BlockMatch[]) {
+  for (let i = 0; i < pair.rems.length; i++) {
+    for (let j = 0; j < pair.adds.length; j++) {
+      const b = matchRunAt(pair, i, j);
       if (b) out.push(b);
     }
   }
-}
-
-function matchRunAt(
-  src: string, dst: string, rems: LineItem[], adds: LineItem[], i: number, j: number,
-): BlockMatch | null {
-  let len = 0;
-  let sigCount = 0;
-  let exactCount = 0;
-  while (i + len < rems.length && j + len < adds.length) {
-    const r = rems[i + len]!;
-    const a = adds[j + len]!;
-    if (r.trimmed !== a.trimmed || r.trimmed.length === 0) break;
-    if (r.significant) sigCount++;
-    if (r.text === a.text) exactCount++;
-    len++;
-  }
-  if (len < 2 || sigCount === 0) return null;
-  const score = len * 100 + sigCount * 50 + exactCount;
-  return { sourcePath: src, destPath: dst, sourceIdx: i, destIdx: j, length: len, score };
 }
 
 interface ClaimContext {
@@ -155,21 +102,28 @@ interface ClaimContext {
   movedAdd: Map<string, Map<number, MovedLocation>>;
 }
 
-function claimBlock(b: BlockMatch, rems: LineItem[], adds: LineItem[], ctx: ClaimContext) {
+/** All-or-nothing: a block overlapping an already claimed line is dropped (a sub-block may still fit). */
+function claimBlock(b: BlockMatch, pair: Pick<FilePair, "rems" | "adds">, ctx: ClaimContext) {
   const remSet = getOrCreateSet(ctx.remClaimed, b.sourcePath);
   const addSet = getOrCreateSet(ctx.addClaimed, b.destPath);
-  for (let k = 0; k < b.length; k++) {
-    if (remSet.has(rems[b.sourceIdx + k]!.line) || addSet.has(adds[b.destIdx + k]!.line)) return;
-  }
+  const claimsRem = (k: RunLink) => k.claim !== "add";
+  const claimsAdd = (k: RunLink) => k.claim !== "rem";
+  const taken = b.links.some(/*overlapsClaimed*/ (k) =>
+    (claimsRem(k) && remSet.has(pair.rems[k.rem]!.line)) || (claimsAdd(k) && addSet.has(pair.adds[k.add]!.line)));
+  if (taken) return;
   const remMap = getOrCreateMap(ctx.movedRem, b.sourcePath);
   const addMap = getOrCreateMap(ctx.movedAdd, b.destPath);
-  for (let k = 0; k < b.length; k++) {
-    const rLine = rems[b.sourceIdx + k]!.line;
-    const aLine = adds[b.destIdx + k]!.line;
-    remSet.add(rLine);
-    addSet.add(aLine);
-    remMap.set(rLine, { path: b.destPath, line: aLine });
-    addMap.set(aLine, { path: b.sourcePath, line: rLine });
+  for (const k of b.links) {
+    const r = pair.rems[k.rem]!;
+    const aLine = pair.adds[k.add]!.line;
+    if (claimsRem(k)) {
+      remSet.add(r.line);
+      remMap.set(r.line, { path: b.destPath, line: aLine });
+    }
+    if (claimsAdd(k)) {
+      addSet.add(aLine);
+      addMap.set(aLine, originOf(b.sourcePath, r));
+    }
   }
 }
 
@@ -199,9 +153,13 @@ function matchSingleCandidate(
     getOrCreateSet(ctx.remClaimed, src).add(r.line);
     addSet.add(match.line);
     getOrCreateMap(ctx.movedRem, src).set(r.line, { path: dst, line: match.line });
-    getOrCreateMap(ctx.movedAdd, dst).set(match.line, { path: src, line: r.line });
+    getOrCreateMap(ctx.movedAdd, dst).set(match.line, originOf(src, r));
     return;
   }
+}
+
+function originOf(path: string, r: LineItem): MovedLocation {
+  return r.anchor === undefined ? { path, line: r.line } : { path, line: r.line, anchorLine: r.anchor };
 }
 
 function applyMovedResults(

@@ -184,7 +184,7 @@ The deep modules organize their implementation into subfolders, each a config su
   side padded with filler. Split cells keep their unified row `index` so the one per-document
   tokenizer still spans block comments. `SplitDiffRows` renders one 2-column grid row per pair
   (wrapped sides stay aligned); the left column passes `beforeSide` to `DiffRowItem`/`DiffCodeLine`:
-  read-only number, no find matches, no Review Notes, `before` Diff Notes. ▲▼ needs no change (it
+  read-only number, no Review Notes, `before` Diff Notes; only removed rows take find matches. ▲▼ needs no change (it
   scans `.symbol-widget__line` `data-kind` in DOM order). Mode is per-frame state
   (`useFrameDiffViewMode`) seeded from an in-memory session preference
   (`diff-view-mode-preference.ts`); a frame without diff rows always renders unified.
@@ -425,15 +425,22 @@ hidden by zoom collapse.
   imported classes) — priority in that order on name collisions. The hook prefetches an opened frame's
   import-target sources (`sourcePrefetchIds`, store-cached) so those method names resolve. Clicking one
   opens the defining module's frame (possibly the same module, for local functions/methods) **right**
-  of the clicked frame, else **below**, else **above**, else right-with-overlap
-  (`placeAdjacentFrame`, pure; live DOM rects honor user resize/drag). Same module+symbol dedupes to a
+  of the clicked frame, else **below**, else **above**, else **left**, else the right spot clamped
+  inside the container (overlapping, never off-canvas) (`placeAdjacentFrame`, pure; live DOM rects
+  honor user resize/drag). A C/C++ header frame also resolves names into its implementation files
+  (reverse import edge + stem prefix, `implementationModules` in `imported-symbol-resolver.ts`). Same module+symbol dedupes to a
   bring-to-front. Each frame exposes a pin toggle in its header; an outside click closes only unpinned
   frames, while pinned frames remain open. Clicks inside any frame (scrollbars included) close nothing;
   direct close closes that frame, and canvas move-start events close only unpinned frames. Opening a
   frame arms a one-tick close grace (`armOpenGrace` in `use-close-preview-frames`) so the opening
   gesture cannot immediately dismiss the new unpinned frame — required when a pinned frame already
   kept the outside-click listener attached. Review Note navigation preserves its
-  preview during the programmatic move that centers the owning module. **Open file preview** in a module or symbol
+  preview during the programmatic move that centers the owning module. Sidebar/MCP navigation (Review
+  Notes, Review Stack drawer files/hunks/findings, `navigate_to`) goes through `openNavigationFrame`
+  (`navigation-frame.ts`): an unpinned code frame on the same file only moves its `activeRange`; otherwise
+  the topmost unpinned non-markdown frame is replaced in place (box kept, new id → widget remounts);
+  only with none does a frame get added. Pinned frames are never reused, so pinning is how a reviewer
+  keeps a change open while clicking the next one. **Open file preview** in a module or symbol
   context menu opens the parent module at the cursor without entering L2 (menu marked
   `data-preview-keep`; close is deferred one tick so the click cannot fall through onto the canvas).
   The document frame starts at the top and composes the same preferred module description plus complete
@@ -473,7 +480,10 @@ hidden by zoom collapse.
   `onLineClick`); the active match travels separately (`ActiveMatch`) from the per-line ranges so
   stepping re-renders two rows, not every matched row.
   Matching is pure (`frame-search.ts`): case-insensitive non-overlapping substrings over the frame's
-  `sourceText` plus, on document frames, the description (description matches come first in
+  **display rows** (`sourceText` + `fileDiff`, filtered by the frame's view mode, so removed and
+  moved-away rows are searchable except in After-only), in display order. Removed rows carry
+  old-file numbers, so their matches are keyed `removedRowMatchKey(oldLine)` (= `-oldLine`) in the
+  same `matchesByLine` map; `DiffRowItem` looks them up only for `remove`/`move-remove` rows. Plus, on document frames, the description (description matches come first in
   navigation order). Highlights render by **nesting** `hl-match`/`hl-match--active` spans *inside*
   each syntax-token span (`match-highlight.ts` `segmentTokenText` + `DiffCodeLines` `matchesByLine`
   prop) so the token span keeps its full `textContent` — `hl-clickable` navigation and `tokenClass`

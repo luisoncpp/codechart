@@ -1,8 +1,9 @@
-// @Architecture(descriptionShort="Opens and focuses Review Note document previews")
+// @Architecture(descriptionShort="Opens Review Note / Review Stack / MCP navigation targets in the reusable preview frame")
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from "react";
 import type { GraphSessionStore } from "../../../../state/graph-session";
 import { computePointWidgetPosition } from "./frame-placement";
-import { openFrame, type PreviewFrame } from "./frame-list";
+import type { PreviewFrame } from "./frame-list";
+import { openNavigationFrame } from "./navigation-frame";
 
 export interface ReviewPreviewRequest {
   path: string;
@@ -38,17 +39,8 @@ export function createReviewNotePreview(deps: ReviewPreviewDeps) {
       bounds,
     );
     const activeRange = { startLine: request.startLine, endLine: request.endLine };
-    setFrames((previous) => {
-      const existing = previous.find(
-        (frame) => frame.moduleId === module.id && frame.symbolName === null,
-      );
-      if (existing) {
-        const updated = previous.map((frame) =>
-          frame.id === existing.id ? { ...frame, activeRange } : frame,
-        );
-        return openFrame(updated, { ...existing, activeRange, id: existing.id });
-      }
-      return openFrame(previous, {
+    setFrames((previous) =>
+      openNavigationFrame(previous, {
         moduleId: module.id,
         moduleLabel: module.label,
         symbolName: null,
@@ -60,7 +52,7 @@ export function createReviewNotePreview(deps: ReviewPreviewDeps) {
         pinned: false,
         ...pos,
         id: nextId.current++,
-      });
-    });
+      }),
+    );
   };
 }

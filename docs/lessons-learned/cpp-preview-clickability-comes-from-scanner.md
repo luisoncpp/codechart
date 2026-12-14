@@ -14,5 +14,17 @@ qualifiers must still count as a definition.
 Import edges point impl → header (`Foo.cpp` includes `Foo.h`), so a header
 frame's "imports" never contain its own implementation, and the scanner skips
 declarations (`void Tick();`). Header → body navigation therefore needs the
-reverse edge filtered to the same stem (`implementationModules` in
-`imported-symbol-resolver.ts`), the same pairing rule the backend uses.
+reverse edge filtered by stem (`implementationModules` in
+`imported-symbol-resolver.ts`). Same-stem alone is not enough for Unreal: one
+class is routinely split across `RexGameMode.cpp`, `RexGameModeSleep.cpp`,
+`RexGameModeSavedBuildingLoad.cpp`, so match a stem **prefix** — and from those
+split files take only `Owner::name` definitions whose owner the header exports,
+or their namespaced helpers leak into the header's clickable set.
+
+A "dead" navigation click may not be a resolution bug at all: check
+`[data-frame-id]` count after the click. A tall document frame blocks every
+adjacent placement, and the unclamped fallback opened the new frame past the
+canvas edge, behind the inspector. Placement fallbacks must clamp into the
+container. To drive a tiny L0 card's context menu in a playtest, right-click
+outside its `[data-connection-toggle]` badge — the canvas ignores right-clicks
+there, and at L0 the badge covers the card's center.

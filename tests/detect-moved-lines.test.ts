@@ -45,9 +45,9 @@ describe("detectMovedLines", () => {
     expect(resA.movedRemovedLines?.get(11)).toEqual({ path: "src/b.ts", line: 2 });
     expect(resA.movedRemovedLines?.get(12)).toEqual({ path: "src/b.ts", line: 3 });
 
-    expect(resB.movedAddedLines?.get(1)).toEqual({ path: "src/a.ts", line: 10 });
-    expect(resB.movedAddedLines?.get(2)).toEqual({ path: "src/a.ts", line: 11 });
-    expect(resB.movedAddedLines?.get(3)).toEqual({ path: "src/a.ts", line: 12 });
+    expect(resB.movedAddedLines?.get(1)).toEqual({ path: "src/a.ts", line: 10, anchorLine: 1 });
+    expect(resB.movedAddedLines?.get(2)).toEqual({ path: "src/a.ts", line: 11, anchorLine: 1 });
+    expect(resB.movedAddedLines?.get(3)).toEqual({ path: "src/a.ts", line: 12, anchorLine: 1 });
 
     // Verify buildModuleDiffDisplay output
     const rowsA = buildModuleDiffDisplay("", resA);
@@ -59,9 +59,9 @@ describe("detectMovedLines", () => {
 
     const rowsB = buildModuleDiffDisplay("export function helper() {\n  return 42;\n}", resB);
     expect(rowsB).toEqual([
-      { kind: "move-add", lineNumber: 1, text: "export function helper() {", movedFrom: { path: "src/a.ts", line: 10 }, tooltip: "Moved from src/a.ts:10" },
-      { kind: "move-add", lineNumber: 2, text: "  return 42;", movedFrom: { path: "src/a.ts", line: 11 }, tooltip: "Moved from src/a.ts:11" },
-      { kind: "move-add", lineNumber: 3, text: "}", movedFrom: { path: "src/a.ts", line: 12 }, tooltip: "Moved from src/a.ts:12" },
+      { kind: "move-add", lineNumber: 1, text: "export function helper() {", movedFrom: { path: "src/a.ts", line: 10, anchorLine: 1 }, tooltip: "Moved from src/a.ts — removed above line 1 (old line 10)" },
+      { kind: "move-add", lineNumber: 2, text: "  return 42;", movedFrom: { path: "src/a.ts", line: 11, anchorLine: 1 }, tooltip: "Moved from src/a.ts — removed above line 1 (old line 11)" },
+      { kind: "move-add", lineNumber: 3, text: "}", movedFrom: { path: "src/a.ts", line: 12, anchorLine: 1 }, tooltip: "Moved from src/a.ts — removed above line 1 (old line 12)" },
     ]);
   });
 
@@ -108,10 +108,10 @@ describe("detectMovedLines", () => {
     ]));
 
     const resDest = result.get("src/dest.ts")!;
-    expect(resDest.movedAddedLines?.get(1)).toEqual({ path: "src/a.ts", line: 5 });
-    expect(resDest.movedAddedLines?.get(2)).toEqual({ path: "src/a.ts", line: 6 });
-    expect(resDest.movedAddedLines?.get(3)).toEqual({ path: "src/b.ts", line: 15 });
-    expect(resDest.movedAddedLines?.get(4)).toEqual({ path: "src/b.ts", line: 16 });
+    expect(resDest.movedAddedLines?.get(1)).toEqual({ path: "src/a.ts", line: 5, anchorLine: 1 });
+    expect(resDest.movedAddedLines?.get(2)).toEqual({ path: "src/a.ts", line: 6, anchorLine: 1 });
+    expect(resDest.movedAddedLines?.get(3)).toEqual({ path: "src/b.ts", line: 15, anchorLine: 1 });
+    expect(resDest.movedAddedLines?.get(4)).toEqual({ path: "src/b.ts", line: 16, anchorLine: 1 });
 
     expect(result.get("src/a.ts")!.movedRemovedLines?.get(5)).toEqual({ path: "src/dest.ts", line: 1 });
     expect(result.get("src/b.ts")!.movedRemovedLines?.get(15)).toEqual({ path: "src/dest.ts", line: 3 });
@@ -179,9 +179,9 @@ describe("detectMovedLines", () => {
     expect(sourceDiff.movedRemovedLines?.get(12)).toEqual({ path: "src/target.ts", line: 22 });
     expect(sourceDiff.movedRemovedLines?.get(13)).toEqual({ path: "src/target.ts", line: 23 });
 
-    expect(targetDiff.movedAddedLines?.get(21)).toEqual({ path: "src/source.ts", line: 11 });
-    expect(targetDiff.movedAddedLines?.get(22)).toEqual({ path: "src/source.ts", line: 12 });
-    expect(targetDiff.movedAddedLines?.get(23)).toEqual({ path: "src/source.ts", line: 13 });
+    expect(targetDiff.movedAddedLines?.get(21)).toEqual({ path: "src/source.ts", line: 11, anchorLine: 11 });
+    expect(targetDiff.movedAddedLines?.get(22)).toEqual({ path: "src/source.ts", line: 12, anchorLine: 11 });
+    expect(targetDiff.movedAddedLines?.get(23)).toEqual({ path: "src/source.ts", line: 13, anchorLine: 11 });
   });
 
   it("detects single significant line moves", () => {
@@ -213,6 +213,7 @@ describe("detectMovedLines", () => {
     expect(result.get("src/constants.ts")!.movedAddedLines?.get(42)).toEqual({
       path: "src/config.ts",
       line: 7,
+      anchorLine: 1,
     });
   });
 });

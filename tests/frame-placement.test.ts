@@ -81,6 +81,25 @@ describe("placeAdjacentFrame", () => {
     });
   });
 
+  it("keeps the fallback inside the container when no side fits (tall document frame)", () => {
+    const container = { width: 1160, height: 859 };
+    const documentFrame = { top: 131, left: 472, width: 682, height: 722 };
+    const pos = placeAdjacentFrame(documentFrame, [documentFrame], container);
+    expect(pos.left).toBeGreaterThanOrEqual(0);
+    expect(pos.top).toBeGreaterThanOrEqual(0);
+    expect(pos.left + FRAME_WIDTH).toBeLessThanOrEqual(container.width);
+    expect(pos.top + FRAME_HEIGHT).toBeLessThanOrEqual(container.height);
+  });
+
+  it("opens at the left when right, below and above are blocked", () => {
+    const container = { width: 1600, height: 859 };
+    const documentFrame = { top: 131, left: 800, width: 682, height: 722 };
+    expect(placeAdjacentFrame(documentFrame, [documentFrame], container)).toEqual({
+      top: 131,
+      left: 800 - FRAME_WIDTH - SPACING,
+    });
+  });
+
   it("rejects a partial overlap, not just an exact one", () => {
     const partiallyInTheWay = frameAt({
       top: rightPos.top + FRAME_HEIGHT - 20,

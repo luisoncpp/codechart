@@ -104,10 +104,16 @@ function createAddedRow(
       lineNumber: newLine,
       text,
       movedFrom: origin,
-      tooltip: `Moved from ${origin.path}:${origin.line}`,
+      tooltip: movedFromTooltip(origin),
     };
   }
   return { kind: "add", lineNumber: newLine, text };
+}
+
+/** `origin.line` is old-file; unified rows show no old numbers, so name the visible anchor too. */
+function movedFromTooltip(origin: MovedLocation): string {
+  if (origin.anchorLine === undefined) return `Moved from ${origin.path}:${origin.line}`;
+  return `Moved from ${origin.path} — removed above line ${origin.anchorLine} (old line ${origin.line})`;
 }
 
 /** `"".split("\n")` is `[""]`; a deleted after-file has no rows. */

@@ -61,8 +61,10 @@ export function computePointWidgetPosition(
 
 /**
  * Place a frame opened from another frame: right of the anchor, else below,
- * else above; when every spot overlaps an existing frame (or overflows the
- * container), fall back to the right anyway.
+ * else above, else left; when every spot overlaps an existing frame (or
+ * overflows the container), fall back to the right spot pulled back inside
+ * the container — overlapping, but never off-screen (a tall document frame
+ * blocks every side, and an off-canvas frame reads as a dead click).
  */
 export function placeAdjacentFrame(
   anchor: FrameRect,
@@ -72,10 +74,20 @@ export function placeAdjacentFrame(
   const right = { top: anchor.top, left: anchor.left + anchor.width + SPACING };
   const below = { top: anchor.top + anchor.height + SPACING, left: anchor.left };
   const above = { top: anchor.top - FRAME_HEIGHT - SPACING, left: anchor.left };
-  for (const candidate of [right, below, above]) {
+  const left = { top: anchor.top, left: anchor.left - FRAME_WIDTH - SPACING };
+  for (const candidate of [right, below, above, left]) {
     if (isFreeSpot(candidate, existing, container)) return candidate;
   }
-  return right;
+  return clampInside(right, container);
+}
+
+function clampInside(pos: Position, container: Size): Position {
+  const maxLeft = Math.max(0, container.width - FRAME_WIDTH - SPACING);
+  const maxTop = Math.max(0, container.height - FRAME_HEIGHT - SPACING);
+  return {
+    top: Math.max(0, Math.min(pos.top, maxTop)),
+    left: Math.max(0, Math.min(pos.left, maxLeft)),
+  };
 }
 
 function isFreeSpot(

@@ -19,7 +19,7 @@ Ctrl/Cmd+F while a preview frame is focused (or, failing that, hovered), or the 
 
 ## Reads
 
-Frame's `sourceText` and (document frames) `frame.description`. Nothing from stores.
+Frame's `sourceText`, its `fileDiff` + current view mode, and (document frames) `frame.description`. Nothing from stores.
 
 ## Writes
 
@@ -46,6 +46,6 @@ None outside the widget: `barOpen`/`query`/`activeIndex` are local state in `use
 
 - Slow typing on long files: some document-wide value (a fresh Map/object/closure) reached `DiffCodeLine`, defeating its `memo` so every row re-tokenizes per keystroke. Guarded by `tests/diff-code-lines-rerender.test.tsx`.
 - Hover targeting needs a real pointer (`:hover`); in jsdom only the focused path works.
-- Matches are computed over the live source, so `remove` diff rows (which have no after-snapshot line number) never highlight — by design.
+- Matches are computed over the frame's display rows (`buildModuleDiffDisplay` + view mode), so `remove` / `move-remove` rows are searchable (skipped in After-only). They are keyed by `removedRowMatchKey(oldLine)` (negative) because old-file numbers collide with after-file keys; a removed-row highlight missing means `DiffRowItem`'s before-row branch lost the lookup. Split-view left **context** copies never highlight — their right-side twin does.
 - Sibling-splitting the token spans (instead of nesting) breaks `hl-clickable` navigation, which reads the token span's `textContent`. A match inside a `[[wiki-link]]` nests one level deeper (`hl-wiki-link` > `hl-match`) for the same reason.
 - A frame showing **rendered markdown** has no find bar at all (`useFrameSearch({ enabled: false })`, `⌕` hidden): match ranges cannot be applied to `dangerouslySetInnerHTML` output. The header `</>` toggle switches to raw source, where find behaves normally.

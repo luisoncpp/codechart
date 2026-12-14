@@ -63,17 +63,19 @@ export function SymbolSourceWidget({
   // until the reader switches to raw source.
   const renderMarkdown = !!frame.isMarkdown && !rawSource;
   const copyMenu = useFrameCopyMenu(frame.modulePath);
-  const search = useFrameSearch({
-    frameRef,
-    description: frame.symbolName ? undefined : frame.description,
-    sourceText: frame.sourceText,
-    initialQuery: frame.initialFindQuery,
-    enabled: !renderMarkdown,
-  });
   // Rendered markdown has no diff rows to step through or re-arrange.
   const showsDiffRows = !renderMarkdown && hasLineChanges(fileDiff);
   const changes = useChangeNavigation(frameRef, /*enabled=*/ showsDiffRows);
   const viewMode = useFrameDiffViewMode(showsDiffRows);
+  const search = useFrameSearch({
+    frameRef,
+    description: frame.symbolName ? undefined : frame.description,
+    sourceText: frame.sourceText,
+    fileDiff,
+    viewMode: viewMode.bodyMode,
+    initialQuery: frame.initialFindQuery,
+    enabled: !renderMarkdown,
+  });
 
   useCenterTargetLine(lineRef, /*line=*/ reviewLine ?? targetLine, frame.sourceText);
   useCenterMarkdownSection({

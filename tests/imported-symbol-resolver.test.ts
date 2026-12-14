@@ -134,6 +134,50 @@ describe("C++ header → same-stem implementation", () => {
   });
 });
 
+describe("C++ header → class split across prefixed .cpp files (Unreal)", () => {
+  const graph = makeGraph(
+    [
+      makeModule("Public/GameMode/RexGameMode.h", ["ARexGameMode"]),
+      makeModule("Private/GameMode/RexGameMode.cpp", []),
+      makeModule("Private/GameMode/RexGameModeSleep.cpp", []),
+      makeModule("Private/GameMode/RexGameState.cpp", []),
+    ],
+    [
+      makeImport("Private/GameMode/RexGameMode.cpp", "Public/GameMode/RexGameMode.h"),
+      makeImport("Private/GameMode/RexGameModeSleep.cpp", "Public/GameMode/RexGameMode.h"),
+      makeImport("Private/GameMode/RexGameState.cpp", "Public/GameMode/RexGameMode.h"),
+    ],
+  );
+  const sources = new Map([
+    ["Public/GameMode/RexGameMode.h", "class ARexGameMode\n{\n  void PlayerSleepThroughNight();\n  void Helper();\n};"],
+    ["Private/GameMode/RexGameMode.cpp", "void ARexGameMode::BeginPlay()\n{\n}"],
+    [
+      "Private/GameMode/RexGameModeSleep.cpp",
+      "namespace RexGameModeSleepPrivate\n{\n\tvoid Helper(UWorld& World)\n\t{\n\t}\n}\nvoid ARexGameMode::PlayerSleepThroughNight()\n{\n}",
+    ],
+    ["Private/GameMode/RexGameState.cpp", "void ARexGameState::PlayerSleepThroughNight()\n{\n}"],
+  ]);
+  const header = "Public/GameMode/RexGameMode.h";
+
+  it("resolves a member declared in the header to a prefixed split .cpp", () => {
+    const targets = combinedSymbolTargets(graph, header, sources);
+    expect(targets.get("PlayerSleepThroughNight")?.moduleId).toBe("Private/GameMode/RexGameModeSleep.cpp");
+  });
+
+  it("only takes definitions qualified by a header type from a split file", () => {
+    const targets = combinedSymbolTargets(graph, header, sources);
+    expect(targets.has("Helper")).toBe(false);
+  });
+
+  it("prefetches every prefixed implementation file, not other includers", () => {
+    expect(sourcePrefetchIds(graph, header)).toEqual([
+      header,
+      "Private/GameMode/RexGameMode.cpp",
+      "Private/GameMode/RexGameModeSleep.cpp",
+    ]);
+  });
+});
+
 describe("sourcePrefetchIds", () => {
   it("lists the module itself plus its import targets", () => {
     const graph = makeGraph(
