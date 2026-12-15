@@ -6,6 +6,7 @@ import {
 } from "../../../ipc/analysis-client";
 import { GitClient } from "../../../ipc/git-client";
 import type { DiffReviewClient } from "../../../ipc/diff-review-client";
+import type { SavedReviewSource } from "../../../ipc/saved-review-client";
 import type { GraphDiffOverlay } from "../../../domain/diff";
 import {
   ProjectGraph,
@@ -73,6 +74,8 @@ export class GraphSessionStore extends EventEmitter {
   /** Before/after graphs the overlay was computed against; null for paste diffs (no before-graph). */
   private diffGraphs: DiffGraphs | null = null;
   private activeDiffId: string | null = null;
+  /** How to rebuild the active diff later (working-tree diffs are frozen as a patch). */
+  private diffSource: SavedReviewSource | null = null;
   private diffError: string | null = null;
   private diffNotesWarningClosed = false;
   /** Module ids whose sourceCache was overridden by the active diff snapshot. */
@@ -120,6 +123,7 @@ export class GraphSessionStore extends EventEmitter {
   getDiffOverlay = () => this.diffOverlay;
   getDiffGraphs = () => this.diffGraphs;
   getActiveDiffId = () => this.activeDiffId;
+  getDiffSource = () => this.diffSource;
   getDiffError = () => this.diffError;
   getDiffReviewedIds = () => this.diffReview.getReviewed();
   getDiffReviewError = () => this.diffReview.getError();
@@ -172,6 +176,7 @@ export class GraphSessionStore extends EventEmitter {
     this.diffOverlay = null;
     this.diffGraphs = null;
     this.activeDiffId = null;
+    this.diffSource = null;
     this.diffError = null;
     this.diffNotesWarningClosed = false;
     this.diffReview.clear();
@@ -213,8 +218,10 @@ export class GraphSessionStore extends EventEmitter {
   private async installDiff(
     build: { overlay: GraphDiffOverlay; graphs: DiffGraphs | null },
     reviewId: string,
+    source: SavedReviewSource,
   ) {
     this.diffOverlay = build.overlay;
+    this.diffSource = source;
     this.diffGraphs = build.graphs;
     this.applyDiffSources(build.overlay);
     await this.activateDiffReview(reviewId);
@@ -280,7 +287,7 @@ export class GraphSessionStore extends EventEmitter {
         headRef,
         hideTopLevelDotDirs: this.hideDotDirectories,
       });
-      await this.installDiff(build, commitDiffId(baseRef, headRef));
+      await this.installDiff(build, commitDiffId(baseRef, headRef), { kind: "commits", baseRef, headRef });
     } catch (e) {
       this.diffError = e instanceof Error ? e.message : String(e);
       this.emit("diff-changed");
@@ -301,7 +308,7 @@ export class GraphSessionStore extends EventEmitter {
         hideTopLevelDotDirs: this.hideDotDirectories,
         ignoreSubmodules,
       });
-      await this.installDiff(build, workingTreeDiffId(baseRef));
+      await this.installDiff(build, workingTreeDiffId(baseRef), { kind: "patch", diffText: build.unifiedDiff });
     } catch (e) {
       this.diffError = e instanceof Error ? e.message : String(e);
       this.emit("diff-changed");
@@ -319,7 +326,7 @@ export class GraphSessionStore extends EventEmitter {
       root: this.root,
     });
     // Pasted text has no before-graph, so new diagnostics can't be computed.
-    await this.installDiff({ overlay, graphs: null }, pasteDiffId(text));
+    await this.installDiff({ overlay, graphs: null }, pasteDiffId(text), { kind: "patch", diffText: text });
   }
 
   select(id: string | null) {
@@ -524,6 +531,7 @@ export class GraphSessionStore extends EventEmitter {
     this.resetZoom();
     this.diffOverlay = null;
     this.diffGraphs = null;
+    this.diffSource = null;
     this.diffError = null;
     this.diffSourceIds.clear();
     this.diffReview.clear();

@@ -237,8 +237,10 @@ pub fn set_window_size(window: tauri::WebviewWindow, width: f64, height: f64) ->
 
 mod app_info_api;
 mod review_stack_api;
+mod saved_review_api;
 pub use app_info_api::*;
 pub use review_stack_api::*;
+pub use saved_review_api::*;
 
 #[cfg(test)]
 mod tests;

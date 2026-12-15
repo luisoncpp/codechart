@@ -18,7 +18,7 @@
 ## Key Invariants
 
 - **Pure `ProjectGraph`:** Review Stacks, findings, spotlight, and blast radius never mutate `ProjectGraph` or `GraphDiffOverlay`.
-- **Per-`diffId` persistence:** Stacks and findings survive app restarts via `.codechart/review-stacks.json` and are wiped alongside Review Notes and Diff Reviews by Settings **Clear review info**.
+- **Per-`diffId` persistence:** Stacks and findings survive app restarts via `.codechart/review-stacks.json` and are wiped alongside Review Notes and Diff Reviews by Settings **Clear review info**. Every stack is also autosaved as a standalone, reopenable Saved Review file (see [saved-reviews](./saved-reviews.md)); those files are not wiped.
 - **Loopback-only authenticated bridge:** Only `127.0.0.1` is bound, and `/rpc` requires `Authorization: Bearer <token>` from `~/.codechart/instances.json`.
 - **Clean separation from `playtest-mcp`:** `playtest-mcp` remains a dev-only Node WebView2 CDP harness; the MCP server ships inside the production binary.
 - **Tool schemas are the argument contract:** `schema::normalize` fills each `inputSchema`'s `default`s, drops unknown keys and `null` on non-nullable optionals, and validates required/type/enum/bounds before forwarding. The frontend handlers (`mcp-bridge-review.ts`) cast arrays without defaulting them, so a schema default removed here breaks the window, not the server.

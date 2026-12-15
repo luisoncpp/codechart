@@ -27,6 +27,7 @@ User clicks **View ▾ → Visualize diff…** in the top toolbar (item hidden w
 13. **Stop visualizing diff** (`DiffOverlayBar`) → `store.clearDiffOverlay()`.
 14. **Review tracking** — while active, diffed files can be checkmarked as reviewed (card checkbox or the bar's `Reviewed X/Y` checklist); marks persist per project+diff id and restore when the same diff is re-applied. See [mark-file-reviewed](./mark-file-reviewed.md).
 15. **Deleted module inspection & rename navigation** — selecting a deleted module (ghost card) opens its inspection details (`ModuleInspection`), showing its path, metadata, deleted status, and whether it was renamed. If renamed, a clickable button links to the target module ("Renamed to"), and inspecting the destination module similarly links back to the source module ("Renamed from"), centering the viewport on that module via `store.focusOn(moduleId)`.
+16. **Saved reviews** — a third modal tab lists autosaved `*.codechart-review.json` files and reopens one; see [reopen-saved-review](./reopen-saved-review.md).
 
 ## Reads
 

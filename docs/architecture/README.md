@@ -24,4 +24,4 @@ Covers only what's already implemented. For architecture docs of not implemented
 | [help-menu.md](./help-menu.md) | `help_menu` | Toolbar Help dropdown menu and rendered Markdown documentation modals with Copy for LLMs |
 | [playtest-mcp.md](./playtest-mcp.md) | `playtest_mcp` + dev playtest bridge | Node 24 MCP server driving the real Tauri WebView2 app over CDP for assistant playtesting and screenshots |
 | [review-stack-mcp.md](./review-stack-mcp.md) | `review_stacks` + `diff_impact` + `mcp_bridge` + `mcp_server` + `review_stack` | Stdio MCP server built into `codechart.exe --mcp`, loopback MCP bridge, persisted Change Stack cohorts/findings, topological layering, and blast radius |
-
+| [saved-reviews.md](./saved-reviews.md) | `saved_reviews` + `saved-review-client` + `state/saved-reviews` + Saved reviews tab | Autosaved standalone `*.codechart-review.json` (diff source + Review Stack + checkmarks); reopen / export / import |

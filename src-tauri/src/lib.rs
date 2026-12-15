@@ -16,6 +16,7 @@ pub mod project_source;
 pub mod references;
 pub mod review_notes;
 pub mod review_stacks;
+pub mod saved_reviews;
 pub mod search;
 pub mod semantic_comments;
 pub mod startup_args;
@@ -79,6 +80,11 @@ pub fn run() {
             tauri_api::save_review_stack,
             tauri_api::delete_review_stack,
             tauri_api::clear_review_stacks,
+            tauri_api::list_saved_reviews,
+            tauri_api::read_saved_review,
+            tauri_api::save_project_review,
+            tauri_api::write_saved_review,
+            tauri_api::delete_saved_review,
             tauri_api::analyze_diff_impact,
             tauri_api::compute_module_blast_radius,
             tauri_api::mcp_bridge_respond,

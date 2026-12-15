@@ -84,7 +84,10 @@ interface WorkingTreeDiffInput {
   ignoreSubmodules: boolean;
 }
 
-export async function buildWorkingTreeDiffOverlay(input: WorkingTreeDiffInput): Promise<DiffBuild> {
+/** Also returns the git diff text, so the review can be saved as a frozen patch. */
+export async function buildWorkingTreeDiffOverlay(
+  input: WorkingTreeDiffInput,
+): Promise<DiffBuild & { unifiedDiff: string }> {
   const { unifiedDiff, before, after, snapshot } = await workingTreeGraphs(input);
   const overlay = await coreOverlay({ unifiedDiff, before, after });
   const afterSources = await readWorkingSources({
@@ -96,7 +99,7 @@ export async function buildWorkingTreeDiffOverlay(input: WorkingTreeDiffInput): 
   const graphs = { before, after };
   const beforeSources = new Map(Object.entries(snapshot.sources));
   const full = attachSymbolsAndRenames({ overlay, ...graphs, beforeSources, afterSources });
-  return { overlay: full, graphs };
+  return { overlay: full, graphs, unifiedDiff };
 }
 
 async function workingTreeGraphs(input: WorkingTreeDiffInput) {

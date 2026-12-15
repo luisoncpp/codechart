@@ -1,4 +1,5 @@
 // @Architecture(descriptionShort="Stable identity for a diff overlay (persistence key)")
+import type { SavedReviewSource } from "../../../ipc/saved-review-client";
 
 /** Persistence key for a commit-to-commit diff. */
 export function commitDiffId(baseRef: string, headRef: string): string {
@@ -14,6 +15,12 @@ export function workingTreeDiffId(baseRef: string): string {
 export function pasteDiffId(text: string): string {
   const stripped = stripMarkerLines(text);
   return `paste:${fnv1aHex(stripped)}`;
+}
+
+/** The diff id a saved source will get once re-applied (a frozen patch reopens as a paste). */
+export function diffIdForSource(source: SavedReviewSource): string {
+  if (source.kind === "commits") return commitDiffId(source.baseRef, source.headRef);
+  return pasteDiffId(source.diffText);
 }
 
 function stripMarkerLines(text: string): string {

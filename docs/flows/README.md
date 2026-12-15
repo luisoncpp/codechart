@@ -69,4 +69,4 @@ Keep these docs operational. Prefer short tables, explicit file names, and seque
 | [open-help-topic.md](./open-help-topic.md) | Help ▾ menu → choose topic → open rendered Markdown doc modal + copy to clipboard for LLMs |
 | [playtest-via-mcp.md](./playtest-via-mcp.md) | Assistant MCP `launch_app` → WebView2 CDP inputs/bridge → `screenshot` → `close_app` |
 | [review-mr-via-mcp.md](./review-mr-via-mcp.md) | Assistant MCP `load_diff` → `analyze_diff_impact` → `set_review_stack` / `upsert_findings` → interactive spotlight & review-state sync |
-
+| [reopen-saved-review.md](./reopen-saved-review.md) | Visualize diff → Saved reviews tab → Open / Open file… → seed stack + checkmarks → re-apply diff → drawer |

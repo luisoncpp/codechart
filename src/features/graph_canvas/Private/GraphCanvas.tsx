@@ -38,6 +38,7 @@ import { CanvasUiState, useCanvasUiState } from "./controller/canvas-ui-state";
 import { SelectionNavigation } from "./toolbar/SelectionNavigation";
 import type { ReviewNotesStore } from "../../../state/review-notes";
 import type { ReviewStackStore } from "../../../state/review-stack";
+import type { SavedReviewLibrary } from "../../../state/saved-reviews";
 import { useReviewNoteNavigation, withReviewCounts } from "./review-note-canvas";
 import { useReviewStackNavigation } from "./review-stack-canvas";
 
@@ -49,6 +50,7 @@ interface GraphCanvasProps {
   ui: CanvasUiState;
   reviewNotes?: ReviewNotesStore;
   reviewStack?: ReviewStackStore;
+  savedReviews?: SavedReviewLibrary;
   onShowReviewNotes?: () => void;
   onViewportReady?: (handle: CanvasViewportHandle | null) => void;
 }
@@ -61,6 +63,7 @@ export function GraphCanvas({
   ui,
   reviewNotes,
   reviewStack,
+  savedReviews,
   onShowReviewNotes,
   onViewportReady,
 }: GraphCanvasProps) {
@@ -263,6 +266,7 @@ export function GraphCanvas({
           git={git}
           open={uiState.getDiffModalOpen()}
           onClose={() => ui.setDiffModalOpen(/*open=*/false)}
+          savedReviews={savedReviews}
         />
         <ModuleContextMenu
           menu={contextMenu}

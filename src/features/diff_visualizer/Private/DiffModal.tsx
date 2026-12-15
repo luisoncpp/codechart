@@ -1,4 +1,4 @@
-// @Architecture(descriptionShort="Modal for entering a diff via paste or git commits")
+// @Architecture(descriptionShort="Modal for entering a diff via paste, git commits, or a Saved Review")
 import { useEffect, useState } from "react";
 import {
   LOCAL_CHANGES_REF,
@@ -6,17 +6,21 @@ import {
   type GitCommit,
 } from "../../../ipc/git-client";
 import type { GraphSessionStore } from "../../../state/graph-session";
+import type { SavedReviewLibrary } from "../../../state/saved-reviews";
 import { CommitPanel } from "./CommitPanel";
-import { ModePicker, PastePanel, type DiffMode } from "./DiffModalParts";
+import { ModalActions, ModePicker, PastePanel, type DiffMode } from "./DiffModalParts";
+import { SavedReviewsPanel } from "./SavedReviewsPanel";
 
 interface DiffModalProps {
   store: GraphSessionStore;
   git: GitClient;
   open: boolean;
   onClose: () => void;
+  /** Enables the Saved reviews tab. */
+  savedReviews?: SavedReviewLibrary;
 }
 
-export function DiffModal({ store, git, open, onClose }: DiffModalProps) {
+export function DiffModal({ store, git, open, onClose, savedReviews }: DiffModalProps) {
   const [mode, setMode] = useState<DiffMode>("paste");
   const [pasteText, setPasteText] = useState("");
   const [commits, setCommits] = useState<GitCommit[]>([]);
@@ -86,8 +90,10 @@ export function DiffModal({ store, git, open, onClose }: DiffModalProps) {
         <h2 id="diff-modal-title" style={{ margin: "0 0 12px", fontSize: 16 }}>
           Visualize diff
         </h2>
-        <ModePicker mode={mode} gitAvailable={gitAvailable} onChange={setMode} />
-        {mode === "paste" ? (
+        <ModePicker mode={mode} gitAvailable={gitAvailable} savedAvailable={Boolean(savedReviews)} onChange={setMode} />
+        {mode === "saved" && savedReviews ? (
+          <SavedReviewsPanel library={savedReviews} onOpened={onClose} />
+        ) : mode === "paste" ? (
           <PastePanel text={pasteText} onChange={setPasteText} />
         ) : (
           <CommitPanel
@@ -101,14 +107,7 @@ export function DiffModal({ store, git, open, onClose }: DiffModalProps) {
           />
         )}
         {error && <p style={errorStyle}>{error}</p>}
-        <div style={actionsStyle}>
-          <button type="button" onClick={onClose} disabled={busy}>
-            Cancel
-          </button>
-          <button type="button" onClick={() => void apply()} disabled={busy}>
-            {busy ? "Applying…" : "Visualize"}
-          </button>
-        </div>
+        <ModalActions mode={mode} busy={busy} onClose={onClose} onApply={() => void apply()} />
       </div>
     </div>
   );
@@ -131,13 +130,6 @@ const panelStyle: React.CSSProperties = {
   padding: 20,
   boxShadow: "0 12px 40px #0f172a33",
   fontFamily: "ui-sans-serif, system-ui, sans-serif",
-};
-
-const actionsStyle: React.CSSProperties = {
-  display: "flex",
-  justifyContent: "flex-end",
-  gap: 8,
-  marginTop: 16,
 };
 
 const errorStyle: React.CSSProperties = {

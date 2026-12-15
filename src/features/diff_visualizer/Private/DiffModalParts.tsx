@@ -1,12 +1,14 @@
-export type DiffMode = "paste" | "commits";
+export type DiffMode = "paste" | "commits" | "saved";
 
 export function ModePicker({
   mode,
   gitAvailable,
+  savedAvailable,
   onChange,
 }: {
   mode: DiffMode;
   gitAvailable: boolean;
+  savedAvailable: boolean;
   onChange: (mode: DiffMode) => void;
 }) {
   return (
@@ -28,6 +30,43 @@ export function ModePicker({
         />
         Git commits
       </label>
+      {savedAvailable && (
+        <label style={radioStyle}>
+          <input
+            type="radio"
+            checked={mode === "saved"}
+            onChange={() => onChange("saved")}
+          />
+          Saved reviews
+        </label>
+      )}
+    </div>
+  );
+}
+
+/** Footer: the Saved reviews tab opens from its rows, so it only needs Close. */
+export function ModalActions({
+  mode,
+  busy,
+  onClose,
+  onApply,
+}: {
+  mode: DiffMode;
+  busy: boolean;
+  onClose: () => void;
+  onApply: () => void;
+}) {
+  const saved = mode === "saved";
+  return (
+    <div style={actionsStyle}>
+      <button type="button" onClick={onClose} disabled={busy}>
+        {saved ? "Close" : "Cancel"}
+      </button>
+      {!saved && (
+        <button type="button" onClick={onApply} disabled={busy}>
+          {busy ? "Applying…" : "Visualize"}
+        </button>
+      )}
     </div>
   );
 }
@@ -66,4 +105,11 @@ const textareaStyle: React.CSSProperties = {
   border: "1px solid #e2e8f0",
   borderRadius: 6,
   padding: 8,
+};
+
+const actionsStyle: React.CSSProperties = {
+  display: "flex",
+  justifyContent: "flex-end",
+  gap: 8,
+  marginTop: 16,
 };

@@ -31,6 +31,7 @@ import { useHidePlugins } from "./use-hide-plugins";
 import { useDevtoolsShortcut } from "./use-devtools-shortcut";
 import { usePlaytestBridge } from "./use-playtest-bridge";
 import { useMcpBridge } from "./use-mcp-bridge";
+import { useSavedReviewLibrary } from "./use-saved-review-library";
 import { requestDiffImpact } from "./request-diff-impact";
 
 export function App() {
@@ -43,10 +44,11 @@ export function App() {
   );
   const shell = useMemo(/*build shell client*/ () => createTauriShellClient(), []);
   const startup = useMemo(/*build startup client*/ () => createTauriStartupClient(), []);
+  const diffReviewClient = useMemo(/*build diff review client*/ () => createTauriDiffReviewClient(), []);
   const store = useMemo(
     /*build session store*/ () =>
-      new GraphSessionStore(createTauriAnalysisClient(), git, new ElkLayoutEngine(), createTauriDiffReviewClient()),
-    [git],
+      new GraphSessionStore(createTauriAnalysisClient(), git, new ElkLayoutEngine(), diffReviewClient),
+    [git, diffReviewClient],
   );
   const session = useGraphSession(store);
   useOpenStartupProject(store, startup);
@@ -58,6 +60,11 @@ export function App() {
   const reviewStack = useMemo(/*build review stack store*/ () => new ReviewStackStore(reviewStackClient), [reviewStackClient]);
   useReviewStack(reviewStack);
   useMcpBridge({ session: store, reviewNotes, reviewStack, client: reviewStackClient });
+  const savedReviews = useSavedReviewLibrary({
+    session: store,
+    reviewStack,
+    clients: { reviewStack: reviewStackClient, diffReview: diffReviewClient },
+  });
   const canvasUi = useMemo(/*build canvas ui state*/ () => new CanvasUiState(), []);
   const ready = session.getPhase() === "ready";
   const [editor, setEditor] = useState(DEFAULT_EDITOR);
@@ -169,7 +176,7 @@ export function App() {
             }}
           />
           <div style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
-            <GraphCanvas store={store} git={git} shell={shell} editor={editor} ui={canvasUi} reviewNotes={reviewNotes} reviewStack={reviewStack} onShowReviewNotes={() => { setInspectorOpen(true); setActiveTab("review-notes"); }} onViewportReady={onViewportReady} />
+            <GraphCanvas store={store} git={git} shell={shell} editor={editor} ui={canvasUi} reviewNotes={reviewNotes} reviewStack={reviewStack} savedReviews={savedReviews} onShowReviewNotes={() => { setInspectorOpen(true); setActiveTab("review-notes"); }} onViewportReady={onViewportReady} />
           </div>
           {inspectorOpen ? (
             <InspectionPanel

@@ -65,7 +65,7 @@ fn validate_document(document: &ReviewStacksDocument) -> Result<(), String> {
     Ok(())
 }
 
-fn validate_stack(stack: &ReviewStackRecord) -> Result<(), String> {
+pub(crate) fn validate_stack(stack: &ReviewStackRecord) -> Result<(), String> {
     if stack.diff_id.trim().is_empty() {
         return Err("review stack diffId cannot be blank".to_string());
     }
@@ -108,7 +108,7 @@ fn validate_finding(finding: &ReviewFinding) -> Result<(), String> {
     validate_anchor(&finding.path, (finding.start_line, finding.end_line), &finding.id)
 }
 
-fn validate_relative_path(path: &str) -> Result<(), String> {
+pub(crate) fn validate_relative_path(path: &str) -> Result<(), String> {
     if path.is_empty() || path.contains('\\') {
         return Err("review stack path must be a relative POSIX path".to_string());
     }
