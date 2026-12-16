@@ -1,6 +1,6 @@
 [package]
 name = "codechart"
-version = "2026.12.14"
+version = "2026.12.15"
 description = "Codechart — interactive architecture maps for code review"
 authors = ["you"]
 edition = "2021"
